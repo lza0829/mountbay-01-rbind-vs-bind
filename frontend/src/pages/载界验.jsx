@@ -20,6 +20,29 @@ export default function 载界验() {
             <div className="格"><span className="静">已挂</span><b>{v.已挂数}</b></div>
             <div className="格"><span className="静">忙点</span><b>{v.忙点数}</b></div>
           </div>
+          {v.挂载明细 && v.挂载明细.length > 0 && (
+            <table className="表">
+              <thead><tr><th>挂载号</th><th>目标</th><th>模式</th><th>子路径条数</th><th>投影</th></tr></thead>
+              <tbody>
+                {v.挂载明细.map((m) => (
+                  <tr key={m.挂载号}>
+                    <td className="path">{m.挂载号}</td>
+                    <td className="path">{m.目标路径}</td>
+                    <td>{m.模式}</td>
+                    <td>{m.子路径条数}</td>
+                    <td>{m.valid ? "一致" : "对不上"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {v.issues && v.issues.length > 0 && (
+            <ul className="bad">
+              {v.issues.map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </div>

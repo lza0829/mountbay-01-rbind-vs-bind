@@ -1,4 +1,4 @@
-from app.db import 连接
+from app.db import 连接, 预置目录
 
 STUBS = [
     "绑定递归",
@@ -50,6 +50,16 @@ CREATE TABLE IF NOT EXISTS 忙点闸 (
   占用时 TEXT NOT NULL,
   释放时 TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS 可见投影 (
+  挂载号 TEXT NOT NULL,
+  名空间键 TEXT NOT NULL,
+  可见路径 TEXT NOT NULL,
+  类别 TEXT NOT NULL DEFAULT '目标',
+  入影时 TEXT NOT NULL,
+  PRIMARY KEY (挂载号, 可见路径)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS 已挂目标唯一
+  ON 挂载账(名空间键, 目标路径) WHERE 状态='已挂';
 CREATE TABLE IF NOT EXISTS 空桩 (
   名 TEXT PRIMARY KEY,
   状态 TEXT NOT NULL DEFAULT '空桩'
@@ -57,9 +67,34 @@ CREATE TABLE IF NOT EXISTS 空桩 (
 """
 
 
+def 回填可见投影(c) -> None:
+    """历史已挂行补物化投影：与申请同一条计算路径，保证账影同票。"""
+    from app.modules import tip_01_rbind_vs_bind as 绑定递归
+
+    树 = 绑定递归.装载源树(预置目录)
+    rows = c.execute("SELECT * FROM 挂载账 WHERE 状态='已挂'").fetchall()
+    for m in rows:
+        n = c.execute(
+            "SELECT COUNT(*) n FROM 可见投影 WHERE 挂载号=?", (m["挂载号"],)
+        ).fetchone()["n"]
+        if n:
+            continue
+        try:
+            集 = 绑定递归.计算可见集(m["源路径"], m["目标路径"], m["模式"], 树)
+        except 绑定递归.模式非法:
+            集 = [{"可见路径": m["目标路径"], "类别": "目标"}]
+        for 行 in 集:
+            c.execute(
+                "INSERT OR IGNORE INTO 可见投影(挂载号,名空间键,可见路径,类别,入影时)"
+                " VALUES (?,?,?,?,?)",
+                (m["挂载号"], m["名空间键"], 行["可见路径"], 行["类别"], m["申请时"]),
+            )
+
+
 def 初始化库() -> None:
     with 连接() as c:
         c.executescript(建表)
         for n in STUBS:
             c.execute("INSERT OR IGNORE INTO 空桩(名) VALUES (?)", (n,))
+        回填可见投影(c)
         c.commit()
